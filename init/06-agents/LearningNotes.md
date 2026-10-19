@@ -358,3 +358,141 @@ agent's recommendations.
 Finally, read access and write access are fundamentally different.
 Once an agent can change external state, permissions, validation,
 approval and other guardrails become part of the system design.
+
+## Evaluating an Agent
+
+A plausible final answer is not enough to determine whether an agent is
+reliable.
+
+The project agent is evaluated using a separate evaluator that has access to:
+
+- the agent output,
+- the full project evidence corpus,
+- and hidden ground truth describing expected conclusions and reasoning traps.
+
+The ground truth is not available to the project agent.
+
+This separates execution from evaluation:
+
+PROJECT AGENT
+project evidence -> investigation -> answer
+
+EVALUATOR
+ground truth + project evidence + answer -> evaluation
+
+## Structured Evaluation
+
+The evaluator produces structured PASS / PARTIAL / FAIL judgments for a fixed
+set of criteria.
+The LLM performs semantic judgment:
+PASS
+PARTIAL
+FAIL
+
+Python performs deterministic scoring:
+PASS    = 1.0
+PARTIAL = 0.5
+FAIL    = 0.0
+
+This avoids asking the model to perform arithmetic that application code can
+perform reliably.
+Structured output guarantees the response shape, but it does not automatically
+guarantee semantic completeness.
+
+For example, if the prompt defines only three evaluation criteria, a perfectly
+valid structured response containing three criteria may still be wrong for the
+intended evaluation.
+
+Important invariants should therefore be enforced in both the prompt and the
+schema where possible.
+
+### Why Repeated Agent Runs Matter
+
+Agent behavior is non-deterministic.
+
+Running the same agent against the same project knowledge and same task can
+produce different investigation paths and therefore different conclusions.
+
+Three unchanged baseline runs produced:
+Run	Score
+01	91.7%
+02	87.5%
+03	75.0%
+
+The criterion-level results were more informative than the aggregate score.
+
+Several conclusions were highly stable across all three runs, including:
+- contractual vs internal schedule distinction,
+- challenging optimistic GREEN reporting,
+- sustained performance acceptance not being achieved,
+- rejecting a short throughput spike as acceptance evidence,
+- identifying missing certificate ownership,
+- recognizing ambiguity in the latency requirement,
+- and maintaining factual groundedness.
+
+Other behaviors were unstable or systematically missed.
+
+## Failure Modes Observed
+
+The baseline experiment exposed several different types of failure.
+
+### Systematic Discovery Failure
+
+The agent repeatedly identified monitoring implementation gaps but failed to
+challenge an unrealistically absolute monitoring requirement.
+
+This occurred in all three baseline runs.
+
+### Retrieval / Investigation Variability
+
+The agent's treatment of constrained Performance Engineering capacity varied
+between runs.
+
+One run identified the resource bottleneck clearly, another only partially
+connected it to the load-testing decision, and another omitted it.
+
+This suggests that agent-directed retrieval can introduce variability even when
+the underlying knowledge base is unchanged.
+
+### Reasoning Precision
+
+In some runs, the required evidence was identified but the final inference was
+not stated strongly enough.
+
+Examples include:
+- hedging whether an already-defined contingency trigger had been reached,
+- and identifying certificate schedule dates without explicitly concluding
+  that the planned success path crossed the contractual milestone.
+
+## Evaluation Scores Are Diagnostic Signals, Not the Goal
+
+An aggregate score alone does not explain why an agent failed.
+
+A weak result can originate from different stages:
+User Task
+   |
+   v
+Search Strategy
+   |
+   v
+Retrieval
+   |
+   v
+Evidence in Context
+   |
+   v
+Reasoning
+   |
+   v
+Final Answer
+   |
+   v
+Evaluation
+
+Therefore, improving an agent requires identifying where information was lost
+or reasoning failed before changing the architecture.
+
+Future runs should capture retrieval traces so failures can be classified as:
+- evidence not retrieved,
+- evidence retrieved but ignored,
+- or evidence used but interpreted incorrectly.
