@@ -21,6 +21,7 @@ single retrieval step.
 
 ### Architecture
 
+```text
 User Request
      |
      v
@@ -45,36 +46,54 @@ Project Agent
      | repeat search if needed
      v
 Evidence-Based Response
+```
 
 ### Indexing
 
-Project documents are stored under:
-project_workspace/
+From `init/06-agents/`, build or refresh the persistent Chroma index:
 
-Build or rebuild the persistent Chroma index with:
+```bash
 python 03_project_agent.py index
+```
 
-Normal agent runs reuse the existing index and do not re-embed the project
-documents.
+The command indexes Markdown in `project_workspace/` and removes stale chunks
+after the current chunks are stored. If the workspace produces no chunks, the
+command reports an error and keeps the existing index.
+
+Normal agent runs reuse the existing index without re-embedding project
+documents. Build the index before running the agent for the first time.
+
 
 ### Evaluation
 
-evaluate_project_agent.py provides a separate offline evaluation harness.
+`evaluate_project_agent.py` grades a saved run using the OpenAI API.
 The evaluator receives:
 1. the project agent output,
 2. the complete project evidence corpus,
-3. a hidden project ground-truth file used only for evaluation.
+3. a project ground-truth file used only for evaluation.
 It evaluates the agent against a fixed rubric using structured output.
 PASS/PARTIAL/FAIL judgments are produced by the evaluator model, while the
 numeric score is calculated deterministically in Python.
 
+```text
 Project Workspace ──────────────┐
                                 |
-Hidden Ground Truth ────────────┼──> Evaluator ──> Criterion Results
+Project Ground Truth ────────────┼──> Evaluator ──> Criterion Results
                                 |
 Project Agent Run ──────────────┘
+```
 
-The ground-truth file is intentionally excluded from the project agent's
-knowledge base.
+From the repository root, select the saved run to grade:
+
+```bash
+python init/06-agents/evaluate_project_agent.py init/06-agents/runs/project_agent_run_01.md
+```
+
+The evaluator reads `project_ground_truth.md` beside the script by default.
+Pass `--ground-truth path/to/reference.md` to use another file. Keep reference
+files outside `project_workspace/` so they stay outside the agent's knowledge
+base. Evaluations are saved beside the selected run using the next available
+number, for example `project_agent_run_01_eval_02.md`.
+
 Repeated runs can be evaluated independently to measure both correctness and
 run-to-run stability.

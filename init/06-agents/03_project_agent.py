@@ -82,13 +82,16 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
 def index_project_knowledge() -> None:
     documents = load_documents()
     chunks = chunk_documents(documents)
+    if not chunks:
+        raise SystemExit(f"No indexable Markdown chunks found in {WORKSPACE_PATH}.")
 
+    chunk_ids = [chunk["chunk_id"] for chunk in chunks]
     print(f"Indexing {len(chunks)} chunks...")
 
     embeddings = embed_texts([chunk["content"] for chunk in chunks])
 
     collection.upsert(
-        ids=[chunk["chunk_id"] for chunk in chunks],
+        ids=chunk_ids,
         documents=[chunk["content"] for chunk in chunks],
         metadatas=[
             {
@@ -98,6 +101,12 @@ def index_project_knowledge() -> None:
         ],
         embeddings=embeddings,
     )
+
+    stored_ids = collection.get(include=[])["ids"]
+    stale_ids = sorted(set(stored_ids).difference(chunk_ids))
+    if stale_ids:
+        collection.delete(ids=stale_ids)
+        print(f"Removed stale chunks: {len(stale_ids)}")
 
     print(f"Stored chunks: {collection.count()}")
 
@@ -175,6 +184,12 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "index":
         index_project_knowledge()
         return
+
+    if collection.count() == 0:
+        raise SystemExit(
+            "The project knowledge index is empty. "
+            "Run 'python 03_project_agent.py index' from init/06-agents first."
+        )
 
     response = client.responses.create(
         model="gpt-5.5",

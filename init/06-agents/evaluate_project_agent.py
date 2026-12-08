@@ -1,18 +1,14 @@
+import argparse
 import json
 from pathlib import Path
 
 from dotenv import load_dotenv
 from openai import OpenAI
 
-load_dotenv()
-
-client = OpenAI()
-
 BASE_PATH = Path(__file__).parent
 
 GROUND_TRUTH_PATH = BASE_PATH / "project_ground_truth.md"
 WORKSPACE_PATH = BASE_PATH / "project_workspace"
-RUN_PATH = BASE_PATH / "runs" / "project_agent_run_03.md"
 
 EVALUATOR_PROMPT_PATH = BASE_PATH / "prompts" / "project_agent_evaluator.md"
 
@@ -21,10 +17,6 @@ SCORE_VALUES = {
     "PARTIAL": 0.5,
     "FAIL": 0.0,
 }
-
-
-def load_file(path: Path) -> str:
-    return path.read_text(encoding="utf-8")
 
 
 def load_text_file(path: Path) -> str:
@@ -58,10 +50,6 @@ def calculate_score(evaluation_data: dict) -> dict:
         "percentage": round(percentage, 1),
     }
 
-
-evaluator_prompt = load_text_file(EVALUATOR_PROMPT_PATH)
-ground_truth = load_text_file(GROUND_TRUTH_PATH)
-agent_run = load_text_file(RUN_PATH)
 
 EVALUATION_SCHEMA = {
     "type": "object",
@@ -131,6 +119,7 @@ def create_evaluation_output_path(run_path: Path) -> Path:
 
 
 def evaluate_agent(
+    client: OpenAI,
     ground_truth: str,
     project_evidence: str,
     agent_run: str,
@@ -138,6 +127,7 @@ def evaluate_agent(
 
     evaluator_prompt = load_text_file(EVALUATOR_PROMPT_PATH)
 
+    # Keep the submission and reference material separate from the rubric instructions.
     evaluation_input = f"""
 # PROJECT GROUND TRUTH
 
@@ -171,12 +161,32 @@ def evaluate_agent(
     return response.output_text
 
 
-def main():
-    ground_truth = load_text_file(GROUND_TRUTH_PATH)
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Evaluate a saved project agent run.")
+    parser.add_argument("run", type=Path, help="Path to the saved run Markdown file.")
+    parser.add_argument(
+        "--ground-truth",
+        type=Path,
+        default=GROUND_TRUTH_PATH,
+        help="Path to the ground-truth Markdown file (default: %(default)s).",
+    )
+    args = parser.parse_args()
+
+    try:
+        agent_run = load_text_file(args.run)
+    except (OSError, UnicodeError) as error:
+        parser.error(f"Cannot read run file {args.run}: {error}")
+
+    try:
+        ground_truth = load_text_file(args.ground_truth)
+    except (OSError, UnicodeError) as error:
+        parser.error(f"Cannot read ground-truth file {args.ground_truth}: {error}")
+
     project_evidence = load_project_evidence(WORKSPACE_PATH)
-    agent_run = load_text_file(RUN_PATH)
+    load_dotenv()
 
     evaluation = evaluate_agent(
+        OpenAI(),
         ground_truth,
         project_evidence,
         agent_run,
@@ -195,7 +205,7 @@ def main():
 
     print(formatted_evaluation)
 
-    evaluation_output_path = create_evaluation_output_path(RUN_PATH)
+    evaluation_output_path = create_evaluation_output_path(args.run)
 
     evaluation_output_path.write_text(
         f"# Project Agent Evaluation\n\n```json\n{formatted_evaluation}\n```\n",

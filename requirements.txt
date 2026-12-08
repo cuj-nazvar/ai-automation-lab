@@ -34,3 +34,5 @@ tqdm==4.68.3
 typing-inspection==0.4.2
 typing_extensions==4.16.0
 urllib3==2.7.0
+chromadb==1.5.9
+tiktoken==0.13.0
